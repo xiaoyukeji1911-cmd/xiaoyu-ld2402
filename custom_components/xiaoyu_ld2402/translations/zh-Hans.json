@@ -22,12 +22,22 @@
       }
     }
   },
+  "exceptions": {
+    "settings_busy": {"message": "雷达正在校准、工程采样或应用其他参数。请等待当前操作结束。本次没有发送设置。"},
+    "settings_not_ready": {"message": "还未读到完整的雷达参数和修订号。本次没有发送设置，请等待串口读回。"},
+    "settings_current_only": {"message": "雷达当前读回值与设置一致，但未确认整个操作成功。请查看参数保存和读回状态。旧固件只报告最近一次操作，无法单独确认保存。请勿连续写入。"},
+    "settings_unconfirmed": {"message": "暂未确认本次设置。请等诊断刷新后核对实际距离和保持时间。最近一次操作也可能包含校准结果，请勿连续写入。"},
+    "settings_no_reply": {"message": "写入请求已发送，未收到完整的设备回读。请等待诊断刷新并检查 Matter Server 连接。集成不会自动重发。"}
+  },
   "entity": {
     "sensor": {
       "distance": {"name": "目标距离"},
       "source": {"name": "当前检测来源", "state": {"gpio": "GPIO", "uart": "串口"}},
       "radar_firmware": {"name": "雷达模块固件"},
-      "config_status": {"name": "参数应用状态", "state": {"idle": "空闲", "pending": "处理中", "applied": "已应用", "error": "失败"}},
+      "config_status": {"name": "最近操作状态（含校准）", "state": {"idle": "空闲", "pending": "处理中", "applied": "已应用", "error": "失败"}},
+      "settings_write": {"name": "参数写入", "state": {"idle": "未执行", "pending": "处理中", "confirmed": "已确认", "error": "失败", "unconfirmed": "未确认"}},
+      "settings_save": {"name": "参数保存", "state": {"idle": "未执行", "pending": "处理中", "confirmed": "保存命令已确认", "error": "失败", "unconfirmed": "未确认"}},
+      "settings_readback": {"name": "参数读回", "state": {"idle": "未执行", "pending": "处理中", "confirmed": "已确认", "error": "失败", "unconfirmed": "未确认"}},
       "config_revision": {"name": "参数修订号"},
       "actual_hold": {"name": "实际保持时间"},
       "actual_range": {"name": "实际最大探测距离"},

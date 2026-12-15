@@ -22,6 +22,13 @@
       }
     }
   },
+  "exceptions": {
+    "settings_busy": {"message": "The radar is calibrating, sampling in engineering mode or applying another setting. Wait for it to finish. No setting was sent."},
+    "settings_not_ready": {"message": "The radar has not reported its settings and revision yet. Wait for UART readback. No setting was sent."},
+    "settings_current_only": {"message": "The current value matches your request, but the full operation is unconfirmed. Check save and readback diagnostics. Older firmware only reports the last operation. Avoid repeated writes."},
+    "settings_unconfirmed": {"message": "The setting is unconfirmed. Wait for diagnostics to refresh and check the actual range and hold time. Last operation status can also reflect calibration. Avoid repeated writes."},
+    "settings_no_reply": {"message": "The request was sent but the device readback was incomplete. Check the Matter Server connection and wait for diagnostics to refresh. The write will not be repeated automatically."}
+  },
   "entity": {
     "sensor": {
       "calibration_condition": {"name": "Calibration readiness", "state": {
@@ -33,10 +40,13 @@
       "distance": {"name": "Target distance"},
       "source": {"name": "Detection source", "state": {"gpio": "GPIO", "uart": "UART"}},
       "radar_firmware": {"name": "Radar module firmware"},
-      "config_status": {"name": "Parameter apply status", "state": {"idle": "Idle", "pending": "Pending", "applied": "Applied", "error": "Error"}},
+      "config_status": {"name": "Last operation status (including calibration)", "state": {"idle": "Idle", "pending": "Pending", "applied": "Applied", "error": "Error"}},
+      "settings_write": {"name": "Settings write", "state": {"idle": "Not attempted", "pending": "Pending", "confirmed": "Confirmed", "error": "Failed", "unconfirmed": "Unconfirmed"}},
+      "settings_save": {"name": "Settings save", "state": {"idle": "Not attempted", "pending": "Pending", "confirmed": "Save command acknowledged", "error": "Failed", "unconfirmed": "Unconfirmed"}},
+      "settings_readback": {"name": "Settings readback", "state": {"idle": "Not attempted", "pending": "Pending", "confirmed": "Confirmed", "error": "Failed", "unconfirmed": "Unconfirmed"}},
       "config_revision": {"name": "Parameter revision"},
-      "actual_hold": {"name": "Applied hold time"},
-      "actual_range": {"name": "Applied maximum range"},
+      "actual_hold": {"name": "Actual hold time"},
+      "actual_range": {"name": "Actual maximum range"},
       "last_frame_age": {"name": "Time since last UART observation"},
       "rx_bytes": {"name": "UART received bytes"},
       "frame_count": {"name": "UART observation frames"},

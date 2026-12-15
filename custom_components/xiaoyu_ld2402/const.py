@@ -50,11 +50,17 @@ class Attr(IntEnum):
     MOTION_THRESHOLD = 0x35
     MICRO_THRESHOLD = 0x36
     RECOVERY_REQUEST = 0x37
+    SETTINGS_WRITE = 0x38
+    SETTINGS_SAVE = 0x39
+    SETTINGS_READBACK = 0x3A
 
 
 SOURCE = {0: "gpio", 1: "uart"}
 SOURCE_MODE = {0: "auto", 1: "uart", 2: "gpio"}
 CONFIG_STATUS = {0: "idle", 1: "pending", 2: "applied", 3: "error"}
+SETTINGS = (Attr.HOLD_SECONDS, Attr.MAX_RANGE_DM)
+SETTING_STAGES = (Attr.SETTINGS_WRITE, Attr.SETTINGS_SAVE, Attr.SETTINGS_READBACK)
+STAGE_STATUS = {0: "idle", 1: "pending", 2: "confirmed", 3: "error", 4: "unconfirmed"}
 CALIBRATION_STATUS = {0: "idle", 1: "running", 2: "applied", 3: "error"}
 CALIBRATION_INTERFERENCE = {0: "clear", 1: "interference"}
 POWER_INTERFERENCE = {0: "not_checked", 1: "clear", 2: "interference"}
@@ -91,14 +97,13 @@ WRITABLE_RANGES = {
     Attr.RECOVERY_REQUEST: (1, 0xFFFFFFFF),
 }
 
-# One small device read per refresh; energy/threshold arrays and other telemetry
-# continue to use the controller's existing subscription rather than being polled.
+# Some servers advertise optional attributes but omit them from a grouped read.
+# Use the subscription for stages and calibration tokens outside write confirmation.
 FRESH_ATTRIBUTES = (
     Attr.DATA_VALID, Attr.HOLD_SECONDS, Attr.MAX_RANGE_DM, Attr.LAST_FRAME_AGE,
     Attr.CONFIG_STATUS, Attr.CONFIG_REVISION, Attr.SETTINGS_VALID,
     Attr.SOURCE, Attr.RX_GPIO, Attr.TX_GPIO, Attr.UART_READY, Attr.SOURCE_MODE,
     Attr.ENGINEERING_SECONDS, Attr.ENGINEERING_ACTIVE, Attr.CALIBRATION_STATUS,
-    Attr.CALIBRATION_REQUEST,
 )
 
 

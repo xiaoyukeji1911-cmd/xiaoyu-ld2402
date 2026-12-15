@@ -16,7 +16,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .api import MatterApi, MatterApiError, RadarNode, attribute_path, check_write_status
 from .const import (Attr, CONF_ENABLE_WRITES, CONF_ENDPOINT, CONF_ENTITY_NODE_ID,
                     CONF_FABRIC, CONF_NODE_ID, CONF_SERIAL, DOMAIN, FRESH_ATTRIBUTES,
-                    REFRESH_SECONDS, WRITE_CONFIRM_INTERVAL, WRITE_CONFIRM_SECONDS,
+                    REFRESH_SECONDS, SETTINGS, SETTING_STAGES, WRITE_CONFIRM_INTERVAL, WRITE_CONFIRM_SECONDS,
                     WRITABLE_RANGES, DEFAULT_SENSITIVITY, calibration_condition,
                     calibration_ready, recovery_ready)
 
@@ -85,18 +85,29 @@ class RadarCoordinator(DataUpdateCoordinator[RadarNode]):
             self.hass.config_entries.async_update_entry(self.entry, data=data)
         return node
 
-    async def _read_device(self, node: RadarNode, attributes: tuple[Attr, ...], *, verify_identity: bool = False) -> RadarNode:
+    async def _read_device(self, node: RadarNode, attributes: tuple[Attr, ...], *,
+                           verify_identity: bool = False, optional: tuple[Attr, ...] = ()) -> RadarNode:
         if not node.available:
             raise MatterApiError("The selected LD2402 is offline")
-        attributes = tuple(attr for attr in attributes if attr in node.values)
+        attributes = tuple(attr for attr in attributes if attr in node.values or attr in node.stage_attributes)
         if not attributes:
             raise MatterApiError("The selected LD2402 does not expose the requested settings")
         paths = [attribute_path(node.endpoint, attr) for attr in attributes]
         if verify_identity:
             paths += ["0/40/3", "0/40/15", f"{node.endpoint}/29/0", f"{node.endpoint}/29/1"]
-        result = await self.api.request(
-            "read_attribute", node_id=node.node_id, expected_fabric=self.fabric,
-            attribute_path=paths)
+        extra = {stage: attribute_path(node.endpoint, stage) for stage in optional}
+        try:
+            result = await self.api.request(
+                "read_attribute", node_id=node.node_id, expected_fabric=self.fabric,
+                attribute_path=[*paths, *extra.values()])
+        except MatterApiError:
+            # Some servers reject a whole batch containing unregistered paths.
+            # Retry only the base read, never a write or a write confirmation.
+            if not extra:
+                raise
+            return await self._read_device(node, attributes, verify_identity=verify_identity)
+        if isinstance(result, dict):
+            attributes += tuple(stage for stage, path in extra.items() if type(result.get(path)) is int)
         return node.with_readback(result, attributes, verify_identity=verify_identity)
 
     async def _fresh_node(self, *, verify_identity: bool = False) -> RadarNode:
@@ -104,8 +115,10 @@ class RadarCoordinator(DataUpdateCoordinator[RadarNode]):
         if not node.available:
             self._identity_checked = False
             return node
-        node = await self._read_device(node, FRESH_ATTRIBUTES,
-                                       verify_identity=verify_identity or not self._identity_checked)
+        node = await self._read_device(
+            node, FRESH_ATTRIBUTES, verify_identity=verify_identity or not self._identity_checked,
+            optional=node.stage_attributes,
+        )
         self._identity_checked = True
         return node
 
@@ -138,8 +151,16 @@ class RadarCoordinator(DataUpdateCoordinator[RadarNode]):
                 node = await self._fresh_node(verify_identity=True)
                 if not node.available or attr not in node.values:
                     raise MatterApiError("This parameter is unavailable on the selected LD2402")
-                if attr in (Attr.HOLD_SECONDS, Attr.MAX_RANGE_DM) and node.values.get(Attr.SETTINGS_VALID) is not True:
-                    raise MatterApiError("Wait for the radar to report its settings over UART")
+                if attr in SETTINGS:
+                    if (node.values.get(Attr.CONFIG_STATUS) == 1
+                            or node.values.get(Attr.CALIBRATION_STATUS) == 1
+                            or node.values.get(Attr.ENGINEERING_ACTIVE) is True
+                            or node.values.get(Attr.ENGINEERING_SECONDS)):
+                        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="settings_busy")
+                    if (node.values.get(Attr.SETTINGS_VALID) is not True
+                            or type(node.values.get(Attr.CONFIG_REVISION)) is not int
+                            or type(node.values.get(Attr.CONFIG_STATUS)) is not int):
+                        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="settings_not_ready")
                 if attr == Attr.CALIBRATION_REQUEST and not calibration_ready(node.values):
                     raise MatterApiError("Wait for valid UART data and end other radar operations before calibration")
                 if attr == Attr.RECOVERY_REQUEST:
@@ -156,12 +177,64 @@ class RadarCoordinator(DataUpdateCoordinator[RadarNode]):
                 check_write_status(reply)
                 # A successful write only confirms enqueueing. Use fresh device
                 # values plus a new revision, never the server's cached revision.
+                if attr in SETTINGS:
+                    await self._confirm_settings(node, attr, value)
+                    return
                 async with asyncio.timeout(WRITE_CONFIRM_SECONDS):
                     await self._confirm_write(node, attr, value)
             except MatterApiError as err:
                 raise HomeAssistantError(str(err)) from err
             except TimeoutError as err:
                 raise HomeAssistantError("The radar has not confirmed this operation; check its apply status before retrying") from err
+
+    async def _confirm_settings(self, before: RadarNode, attr: Attr, value: int) -> None:
+        """Confirm range or hold time. Never resend a write after an ambiguous result."""
+        # Old firmware and some servers expose none of the three stages. If
+        # any are advertised, require all three in the same fresh response.
+        staged = bool(before.stage_attributes) or any(stage in before.values for stage in SETTING_STAGES)
+        attributes = (attr, Attr.CONFIG_STATUS, Attr.CONFIG_REVISION, Attr.SETTINGS_VALID)
+        if staged:
+            attributes += SETTING_STAGES
+        matched = False
+        delay = WRITE_CONFIRM_INTERVAL
+        previous = before.values[Attr.CONFIG_REVISION]
+        pending_seen = False
+        error_reports = 0
+        try:
+            async with asyncio.timeout(WRITE_CONFIRM_SECONDS):
+                while True:
+                    node = await self._read_device(before, attributes)
+                    self.async_set_updated_data(node)
+                    values = node.values
+                    status = values[Attr.CONFIG_STATUS]
+                    revision = values[Attr.CONFIG_REVISION]
+                    matched = (values[Attr.SETTINGS_VALID] is True
+                               and type(values[attr]) is int and values[attr] == value)
+                    stages_ok = not staged or all(
+                        type(values.get(stage)) is int and values[stage] == 2 for stage in SETTING_STAGES
+                    )
+                    if (matched and stages_ok and type(status) is int and status == 2
+                            and type(revision) is int and revision != previous):
+                        return
+                    # A previous calibration can leave the shared status in
+                    # error. Wait for evidence of this operation and allow
+                    # staggered reports to settle. Periodic refresh continues
+                    # after this call, including recovery of the actual value.
+                    pending_seen |= status == 1
+                    new_error = status == 3 and (pending_seen or before.values[Attr.CONFIG_STATUS] != 3)
+                    error_reports = error_reports + 1 if new_error else 0
+                    if error_reports >= 3:
+                        break
+                    await asyncio.sleep(delay)
+                    delay = min(2.0, delay * 2)
+        except TimeoutError:
+            pass
+        except MatterApiError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="settings_no_reply") from err
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="settings_current_only" if matched else "settings_unconfirmed",
+        )
 
     async def _confirm_write(self, before: RadarNode, attr: Attr, value: int) -> None:
         attributes = (attr, Attr.CONFIG_STATUS, Attr.CONFIG_REVISION, Attr.SETTINGS_VALID,
@@ -184,10 +257,7 @@ class RadarCoordinator(DataUpdateCoordinator[RadarNode]):
                 if values.get(Attr.CALIBRATION_STATUS) == 1 and values.get(attr) == value:
                     return
             elif status == 2 and new_revision:
-                if attr in (Attr.HOLD_SECONDS, Attr.MAX_RANGE_DM):
-                    if values.get(Attr.SETTINGS_VALID) is True and values.get(attr) == value:
-                        return
-                elif attr == Attr.RECOVERY_REQUEST:
+                if attr == Attr.RECOVERY_REQUEST:
                     if (values.get(attr) == value and values.get(Attr.SETTINGS_VALID) is True
                             and values.get(Attr.UART_READY) is True):
                         return

@@ -11,7 +11,7 @@ from uuid import uuid4
 import aiohttp
 from yarl import URL
 
-from .const import Attr, CLUSTER
+from .const import Attr, CLUSTER, SETTING_STAGES
 
 
 class MatterApiError(Exception):
@@ -39,6 +39,18 @@ def attribute_path(endpoint: int, attribute: int) -> str:
     return f"{endpoint}/{CLUSTER}/{attribute:d}"
 
 
+def advertised_stages(attributes: dict[str, Any], endpoint: int) -> tuple[Attr, ...]:
+    """Older server models can drop unknown values but retain the cluster's global metadata."""
+    listed = attributes.get(attribute_path(endpoint, 0xFFFB))  # AttributeList
+    revision = attributes.get(attribute_path(endpoint, 0xFFFD))  # ClusterRevision
+    if type(revision) is int and revision >= 5:
+        return SETTING_STAGES
+    if isinstance(listed, list):
+        supported = {value for value in listed if type(value) is int}
+        return tuple(stage for stage in SETTING_STAGES if stage in supported)
+    return ()
+
+
 def radar_endpoint(attributes: dict[str, Any], endpoint: int) -> bool:
     """Require the real Occupancy Sensor endpoint and its vendor cluster."""
     types = attributes.get(f"{endpoint}/29/0")
@@ -58,6 +70,7 @@ class RadarNode:
     serial: str
     available: bool
     values: dict[Attr, Any]
+    stage_attributes: tuple[Attr, ...] = ()
 
     def with_readback(self, result: Any, attributes: tuple[Attr, ...], *, verify_identity: bool = False) -> RadarNode:
         """Use values returned by the device, never a pre-read server cache."""
@@ -94,7 +107,7 @@ class RadarNode:
             if Attr.DATA_VALID in values and Attr.DISTANCE in values:
                 serial = attributes.get("0/40/15")
                 return cls(node_id, endpoint, serial if isinstance(serial, str) else "",
-                           node.get("available") is True, values)
+                           node.get("available") is True, values, advertised_stages(attributes, endpoint))
         return None
 
 

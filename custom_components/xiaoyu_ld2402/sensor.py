@@ -6,7 +6,7 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.const import EntityCategory, PERCENTAGE, UnitOfInformation, UnitOfLength, UnitOfTime
 
 from .const import (Attr, CALIBRATION_FACTORS, CALIBRATION_INTERFERENCE, CALIBRATION_STATUS, CONFIG_STATUS,
-                    POWER_INTERFERENCE, SOURCE, SOURCE_MODE, TARGET_STATE, UNKNOWN_AGE,
+                    POWER_INTERFERENCE, SOURCE, SOURCE_MODE, STAGE_STATUS, TARGET_STATE, UNKNOWN_AGE,
                     calibration_request)
 from .entity import RadarEntity, register_entities
 
@@ -25,6 +25,9 @@ SENSORS = {
     Attr.SOURCE: SensorSpec("source", options=SOURCE),
     Attr.FIRMWARE: SensorSpec("radar_firmware"),
     Attr.CONFIG_STATUS: SensorSpec("config_status", options=CONFIG_STATUS),
+    Attr.SETTINGS_WRITE: SensorSpec("settings_write", options=STAGE_STATUS),
+    Attr.SETTINGS_SAVE: SensorSpec("settings_save", options=STAGE_STATUS),
+    Attr.SETTINGS_READBACK: SensorSpec("settings_readback", options=STAGE_STATUS),
     Attr.CONFIG_REVISION: SensorSpec("config_revision", enabled=False),
     Attr.HOLD_SECONDS: SensorSpec("actual_hold", UnitOfTime.SECONDS, SensorDeviceClass.DURATION),
     Attr.MAX_RANGE_DM: SensorSpec("actual_range", UnitOfLength.METERS, SensorDeviceClass.DISTANCE),
@@ -70,6 +73,9 @@ class RadarSensor(RadarEntity, SensorEntity):
         if self.radar_attribute == Attr.DISTANCE and self.coordinator.data.values.get(Attr.DATA_VALID) is not True:
             return None
         if self.radar_attribute == Attr.LAST_FRAME_AGE and value == UNKNOWN_AGE:
+            return None
+        if (self.radar_attribute in (Attr.HOLD_SECONDS, Attr.MAX_RANGE_DM)
+                and self.coordinator.data.values.get(Attr.SETTINGS_VALID) is not True):
             return None
         if self.radar_attribute == Attr.MAX_RANGE_DM:
             return value / 10 if type(value) is int else None
