@@ -1,0 +1,16 @@
+{
+  "domain": "xiaoyu_ld2402",
+  "name": "Xiaoyu LD2402",
+  "codeowners": [
+    "@xiaoyukeji1911-cmd"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "network"
+  ],
+  "documentation": "https://github.com/xiaoyukeji1911-cmd/xiaoyu-ld2402",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "version": "0.4.0",
+  "issue_tracker": "https://github.com/xiaoyukeji1911-cmd/xiaoyu-ld2402/issues"
+}

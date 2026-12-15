@@ -1,0 +1,81 @@
+{
+  "config": {
+    "step": {
+      "user": {"title": "连接 Matter Server", "data": {"url": "Matter Server WebSocket 地址"}},
+      "radar": {"title": "选择 LD2402", "data": {"node_id": "已配网的雷达"}}
+    },
+    "error": {
+      "invalid_url": "请输入以 /ws 结尾的 ws:// 或 wss:// 地址。",
+      "cannot_connect": "无法读取 Matter Server 的设备列表。",
+      "no_radars": "没有找到带雷达诊断的已配网小鱼 LD2402。请在 Matter Server 对节点执行 Interview 后重试。",
+      "invalid_node": "请选择检测到的一台雷达。",
+      "ambiguous_identity": "多台雷达或多个集成条目使用了同一序列号，请先处理重复身份再重新关联。"
+    },
+    "abort": {"already_configured": "此雷达已经添加。", "radar_relinked": "原雷达集成已重新关联到新的 Matter 节点，实体历史记录保留。"}
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "雷达参数",
+        "description": "请先确认 Matter Server 支持小鱼厂商属性写入。开启后，在小鱼雷达的设备页调节灵敏度（1 最低，3 标准，5 最高）。房间无人时按「一键校准」才会应用。每台雷达单独设置。",
+        "data": {"enable_writes": "启用参数控制和一键校准"}
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "distance": {"name": "目标距离"},
+      "source": {"name": "当前检测来源", "state": {"gpio": "GPIO", "uart": "串口"}},
+      "radar_firmware": {"name": "雷达模块固件"},
+      "config_status": {"name": "参数应用状态", "state": {"idle": "空闲", "pending": "处理中", "applied": "已应用", "error": "失败"}},
+      "config_revision": {"name": "参数修订号"},
+      "actual_hold": {"name": "实际保持时间"},
+      "actual_range": {"name": "实际最大探测距离"},
+      "last_frame_age": {"name": "距上次串口观测时间"},
+      "rx_bytes": {"name": "串口接收字节数"},
+      "frame_count": {"name": "串口观测帧数"},
+      "rx_gpio": {"name": "串口接收 GPIO"},
+      "tx_gpio": {"name": "串口发送 GPIO"},
+      "source_mode": {"name": "配置的检测来源", "state": {"auto": "自动", "uart": "串口", "gpio": "GPIO"}},
+      "engineering_remaining": {"name": "工程模式剩余时间"},
+      "target_state": {"name": "目标状态", "state": {"empty": "无人", "occupied": "有人", "stationary": "静止", "unknown": "未知"}},
+      "radar_serial": {"name": "雷达模块序列号"},
+      "motion_energy": {"name": "运动能量峰值"},
+      "static_energy": {"name": "静态能量峰值"},
+      "calibration_condition": {"name": "校准条件", "state": {
+        "read_only": "请在集成齿轮中启用参数控制", "unsupported": "未发现校准接口，请重新访谈设备",
+        "no_serial": "缺少设备序列号", "uart": "请检查雷达串口和检测来源",
+        "engineering": "请先结束工程采样", "stale": "等待有效雷达数据",
+        "busy": "正在应用参数", "running": "校准中，请保持空房", "ready": "房间无人时可校准"
+      }},
+      "calibration_status": {"name": "门限生成状态", "state": {"idle": "空闲", "running": "生成中", "applied": "已读回", "error": "失败"}},
+      "calibration_progress": {"name": "门限生成进度"},
+      "calibration_interference": {"name": "门限生成干扰", "state": {"clear": "无干扰", "interference": "有干扰"}},
+      "calibration_interference_gates": {"name": "受干扰距离门数量"},
+      "power_interference": {"name": "电源干扰", "state": {"not_checked": "未检测", "clear": "无干扰", "interference": "有干扰"}},
+      "motion_threshold": {"name": "运动触发门限峰值"},
+      "micro_threshold": {"name": "微动门限峰值"}
+    },
+    "binary_sensor": {
+      "data_valid": {"name": "检测数据有效"},
+      "uart_ready": {"name": "串口已初始化"},
+      "settings_valid": {"name": "雷达参数已读回"},
+      "raw_gpio": {"name": "GPIO7 原始电平"},
+      "engineering_active": {"name": "工程模式运行中"},
+      "energy_valid": {"name": "工程能量数据有效"}
+    },
+    "number": {
+      "calibration_sensitivity": {"name": "灵敏度（下次校准生效）"},
+      "hold_time": {"name": "雷达保持时间"},
+      "max_range": {"name": "最大探测距离"},
+      "engineering_time": {"name": "工程采样时长"}
+    },
+    "select": {
+      "set_source_mode": {"name": "检测来源模式", "state": {"auto": "自动", "uart": "串口", "gpio": "GPIO"}}
+    },
+    "button": {
+      "calibrate_thresholds": {"name": "一键校准（空房）"},
+      "recover_communication": {"name": "恢复雷达通信"}
+    }
+  }
+}

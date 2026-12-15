@@ -1,0 +1,81 @@
+{
+  "config": {
+    "step": {
+      "user": {"title": "Connect to Matter Server", "data": {"url": "Matter Server WebSocket URL"}},
+      "radar": {"title": "Select an LD2402", "data": {"node_id": "Commissioned radar"}}
+    },
+    "error": {
+      "invalid_url": "Enter a ws:// or wss:// URL ending in /ws.",
+      "cannot_connect": "Could not read the Matter Server node list.",
+      "no_radars": "No commissioned Xiaoyu LD2402 with radar diagnostics was found. Interview the node in Matter Server and retry.",
+      "invalid_node": "Select one of the detected radars.",
+      "ambiguous_identity": "Multiple radars or integration entries have this serial number. Resolve the duplicate identity before relinking."
+    },
+    "abort": {"already_configured": "This radar is already configured.", "radar_relinked": "The existing radar integration was relinked to its new Matter node. Entity history is preserved."}
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Radar settings",
+        "description": "Your Matter Server must support writes to the Xiaoyu cluster. Select sensitivity on this radar's device page (1 lowest, 3 standard, 5 highest). Apply it by pressing Calibrate when the room is empty. Each radar has its own setting.",
+        "data": {"enable_writes": "Enable parameter controls and calibration"}
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "calibration_condition": {"name": "Calibration readiness", "state": {
+        "read_only": "Enable parameter controls in integration options", "unsupported": "Calibration interface missing, interview device",
+        "no_serial": "Missing serial number", "uart": "Check UART and detection source",
+        "engineering": "Stop engineering capture first", "stale": "Waiting for fresh radar data",
+        "busy": "Applying settings", "running": "Calibrating, keep the room empty", "ready": "Ready when room is empty"
+      }},
+      "distance": {"name": "Target distance"},
+      "source": {"name": "Detection source", "state": {"gpio": "GPIO", "uart": "UART"}},
+      "radar_firmware": {"name": "Radar module firmware"},
+      "config_status": {"name": "Parameter apply status", "state": {"idle": "Idle", "pending": "Pending", "applied": "Applied", "error": "Error"}},
+      "config_revision": {"name": "Parameter revision"},
+      "actual_hold": {"name": "Applied hold time"},
+      "actual_range": {"name": "Applied maximum range"},
+      "last_frame_age": {"name": "Time since last UART observation"},
+      "rx_bytes": {"name": "UART received bytes"},
+      "frame_count": {"name": "UART observation frames"},
+      "rx_gpio": {"name": "UART RX GPIO"},
+      "tx_gpio": {"name": "UART TX GPIO"},
+      "source_mode": {"name": "Configured source", "state": {"auto": "Automatic", "uart": "UART", "gpio": "GPIO"}},
+      "engineering_remaining": {"name": "Engineering mode remaining time"},
+      "target_state": {"name": "Target state", "state": {"empty": "Empty", "occupied": "Occupied", "stationary": "Stationary", "unknown": "Unknown"}},
+      "radar_serial": {"name": "Radar module serial"},
+      "motion_energy": {"name": "Peak motion energy"},
+      "static_energy": {"name": "Peak static energy"},
+      "calibration_status": {"name": "Threshold generation status", "state": {"idle": "Idle", "running": "Running", "applied": "Read back", "error": "Failed"}},
+      "calibration_progress": {"name": "Threshold generation progress"},
+      "calibration_interference": {"name": "Threshold generation interference", "state": {"clear": "Clear", "interference": "Interference detected"}},
+      "calibration_interference_gates": {"name": "Number of affected distance gates"},
+      "power_interference": {"name": "Power interference", "state": {"not_checked": "Not checked", "clear": "Clear", "interference": "Interference detected"}},
+      "motion_threshold": {"name": "Peak motion trigger threshold"},
+      "micro_threshold": {"name": "Peak micro-motion threshold"}
+    },
+    "binary_sensor": {
+      "data_valid": {"name": "Detection data valid"},
+      "uart_ready": {"name": "UART initialized"},
+      "settings_valid": {"name": "Radar settings verified"},
+      "raw_gpio": {"name": "Raw GPIO7 input"},
+      "engineering_active": {"name": "Engineering mode active"},
+      "energy_valid": {"name": "Engineering energy data valid"}
+    },
+    "number": {
+      "calibration_sensitivity": {"name": "Sensitivity (next calibration)"},
+      "hold_time": {"name": "Radar hold time"},
+      "max_range": {"name": "Maximum detection range"},
+      "engineering_time": {"name": "Engineering capture duration"}
+    },
+    "select": {
+      "set_source_mode": {"name": "Detection source mode", "state": {"auto": "Automatic", "uart": "UART", "gpio": "GPIO"}}
+    },
+    "button": {
+      "calibrate_thresholds": {"name": "Calibrate (empty room)"},
+      "recover_communication": {"name": "Recover radar communication"}
+    }
+  }
+}
